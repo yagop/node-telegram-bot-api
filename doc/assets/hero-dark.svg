@@ -7,10 +7,10 @@
 <path class="k" d="M26 66V26h40"/><path class="k" d="M1254 66V26h-40"/><path class="k" d="M26 374V414h40"/><path class="k" d="M1254 374V414h-40"/>
 <text class="d" x="640" y="86" font-size="26" letter-spacing="5" fill="#2aabee" textLength="800" lengthAdjust="spacingAndGlyphs">TELEGRAM BOT API  //  TYPESCRIPT  &#9656;  ANY RUNTIME</text>
 <text class="d" x="640" y="222" font-size="138" letter-spacing="2" textLength="1160" lengthAdjust="spacingAndGlyphs"><tspan fill="#f3f7fa">node-telegram-</tspan><tspan fill="#2aabee">bot</tspan><tspan fill="#f3f7fa">-api</tspan></text>
-<text class="d" x="640" y="298" font-size="30" letter-spacing="3" fill="#b4c2cf" textLength="520" lengthAdjust="spacingAndGlyphs">FULLY TYPESCRIPT TELEGRAM BOT API</text>
-<rect class="chip" x="241" y="322" width="260" height="50" rx="25" stroke-opacity="1"/><text class="d c" x="371" y="356" textLength="200" lengthAdjust="spacingAndGlyphs">ZERO DEPENDENCIES</text>
-<rect class="chip" x="519" y="322" width="156" height="50" rx="25"/><text class="d c" x="597" y="356" textLength="98" lengthAdjust="spacingAndGlyphs">CONTEXTS</text>
-<rect class="chip" x="693" y="322" width="156" height="50" rx="25"/><text class="d c" x="771" y="356" textLength="98" lengthAdjust="spacingAndGlyphs">SESSIONS</text>
-<rect class="chip" x="867" y="322" width="172" height="50" rx="25"/><text class="d c" x="953" y="356" textLength="116" lengthAdjust="spacingAndGlyphs">KEYBOARDS</text>
+<text class="d" x="640" y="298" font-size="30" letter-spacing="3" fill="#b4c2cf" textLength="480" lengthAdjust="spacingAndGlyphs">Fully TypeScript Telegram Bot API</text>
+<rect class="chip" x="261" y="322" width="232" height="50" rx="25" stroke-opacity="1"/><text class="d c" x="377" y="355" textLength="180" lengthAdjust="spacingAndGlyphs">Zero dependencies</text>
+<rect class="chip" x="511" y="322" width="140" height="50" rx="25"/><text class="d c" x="581" y="355" textLength="88" lengthAdjust="spacingAndGlyphs">Contexts</text>
+<rect class="chip" x="669" y="322" width="140" height="50" rx="25"/><text class="d c" x="739" y="355" textLength="88" lengthAdjust="spacingAndGlyphs">Sessions</text>
+<rect class="chip" x="827" y="322" width="152" height="50" rx="25"/><text class="d c" x="903" y="355" textLength="100" lengthAdjust="spacingAndGlyphs">Keyboards</text>
 <text class="m" x="640" y="410" font-size="16" font-weight="500" letter-spacing="1" fill="#8a9bab">NODE 18.2+  &#183;  BUN  &#183;  DENO  &#183;  CLOUDFLARE WORKERS  &#183;  VERCEL EDGE  &#183;  ESM + CJS</text>
 </g></svg>
