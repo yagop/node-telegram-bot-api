@@ -7,7 +7,7 @@
 <path class="k" d="M26 66V26h40"/><path class="k" d="M1254 66V26h-40"/><path class="k" d="M26 374V414h40"/><path class="k" d="M1254 374V414h-40"/>
 <text class="d" x="640" y="86" font-size="26" letter-spacing="5" fill="#2aabee" textLength="800" lengthAdjust="spacingAndGlyphs">TELEGRAM BOT API  //  TYPESCRIPT  &#9656;  ANY RUNTIME</text>
 <text class="d" x="640" y="222" font-size="138" letter-spacing="2" textLength="1160" lengthAdjust="spacingAndGlyphs"><tspan fill="#f3f7fa">node-telegram-</tspan><tspan fill="#2aabee">bot</tspan><tspan fill="#f3f7fa">-api</tspan></text>
-<text class="d" x="640" y="298" font-size="30" letter-spacing="3" fill="#b4c2cf" textLength="480" lengthAdjust="spacingAndGlyphs">Fully TypeScript Telegram Bot API</text>
+<text class="d" x="640" y="290" font-size="30" letter-spacing="3" fill="#b4c2cf" textLength="480" lengthAdjust="spacingAndGlyphs">Fully TypeScript Telegram Bot API</text>
 <rect class="chip" x="225" y="322" width="260" height="50" rx="25" stroke-opacity="1"/><text class="e" x="261" y="355">&#x1F4E6;</text><text class="d c" x="371" y="355" textLength="180" lengthAdjust="spacingAndGlyphs">Zero dependencies</text>
 <rect class="chip" x="503" y="322" width="168" height="50" rx="25"/><text class="e" x="539" y="355">&#x1F9E9;</text><text class="d c" x="603" y="355" textLength="88" lengthAdjust="spacingAndGlyphs">Contexts</text>
 <rect class="chip" x="689" y="322" width="168" height="50" rx="25"/><text class="e" x="725" y="355">&#x1F4BE;</text><text class="d c" x="789" y="355" textLength="88" lengthAdjust="spacingAndGlyphs">Sessions</text>
