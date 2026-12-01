@@ -1,4 +1,4 @@
-<p align="center"><img src="doc/assets/hero-dark.svg" alt="node-telegram-bot-api: Fully TypeScript Telegram Bot API" width="100%"></p>
+<p align="center"><img src="doc/assets/hero-dark.svg" alt="node-telegram-bot-api: Fully TypeScript Telegram Bot API" width="640"></p>
 
 <div align=center>
 
