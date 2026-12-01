@@ -1,4 +1,4 @@
-<h1 align="center">✨ A Modern Telegram Bot API Library ✨</h1>
+<p align="center"><img src="doc/assets/hero-dark.svg" alt="node-telegram-bot-api: Fully TypeScript Telegram Bot API" width="100%"></p>
 
 <div align=center>
 
