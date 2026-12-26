@@ -72,6 +72,7 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test test/unit",
     "test:node:unit": "node --test --import tsx \"test/unit/*.test.ts\"",
+    "test:workers": "bun test test/workers",
     "test:e2e": "bun test --timeout 300000 test/e2e",
     "typecheck:bun": "tsc -p tsconfig.bun.json --noEmit",
     "typecheck:test": "tsc -p test/tsconfig.json --noEmit",
@@ -98,6 +99,7 @@
     "tsx": "^4.22.3",
     "typedoc": "^0.28.19",
     "typescript": "^6.0.3",
+    "workerd": "^1.20261223.1",
     "zshy": "^0.8.0"
   },
   "zshy": {

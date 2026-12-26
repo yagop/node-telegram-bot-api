@@ -21,6 +21,7 @@ The full local gate is `npm run check`: `typecheck` (src) + `typecheck:test` + `
 | | bun (preferred) | node |
 | --- | --- | --- |
 | Unit, all | `bun test test/unit` (`npm test`) | `npm run test:node:unit` |
+| Workers (workerd, mock API) | `npm run test:workers` | - |
 | E2E, all | `bun test --timeout 300000 test/e2e` (`npm run test:e2e`) | n/a (bun-only) |
 | One unit file | `bun test test/unit/transport.test.ts` | `node --test --import tsx test/unit/transport.test.ts` |
 | One test/describe by name | `bun test -t '<pattern>' <file>` | `node --test --import tsx --test-name-pattern='<pattern>' <file>` |

@@ -33,6 +33,7 @@ npx biome check --write ./src ./scripts   # apply Biome's fixes (config: root bi
 
 npm test                          # unit tests via Bun (test/unit)
 npm run test:node:unit            # unit tests via Node's node:test + tsx (CI runs this on Node 22/24/26)
+npm run test:workers              # src/core on the real Cloudflare Workers runtime (workerd), mock API (separate CI job)
 npm run test:e2e                  # LIVE tests against api.telegram.org (see Testing)
 
 npm run build                     # zshy -> dist/ dual ESM+CJS (core, node, types subpaths); postbuild repairs CJS source-map refs
@@ -232,7 +233,10 @@ Bun stores stay behind `./bun`, so a Node or edge install never resolves them.
 
 ## Testing
 
-Unit tests (`test/unit`, no network) run under both Bun and Node. The e2e suite (`test/e2e`) hits
+Unit tests (`test/unit`, no network) run under both Bun and Node. The Workers suite
+(`test/workers`) bundles a Worker and serves it on `workerd` against a local mock API, at the oldest
+supported `compatibility_date` and a recent one; put anything there that depends on Workers itself
+(cancelled requests, `this` checks, `waitUntil`). It is not part of `npm run check`. The e2e suite (`test/e2e`) hits
 the **real** api.telegram.org with one `describe` per Bot API method; it has no skip-if-no-token
 guard and uses the strict "the call resolving is the assertion" model. The session terminators
 (`logOut`, `close`) and other bot-bricking methods are `test.skip`-ed, so a full run does **not**
