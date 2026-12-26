@@ -158,6 +158,16 @@ describe("S3SessionStorage", () => {
 		assert.strictEqual(headers.host, undefined);
 	});
 
+	test("fetch is called without a receiver (Cloudflare Workers rejects any other `this`)", async () => {
+		let receiver: unknown = "not called";
+		const fetch = async function (this: unknown) {
+			receiver = this;
+			return new Response("payload");
+		} as unknown as typeof globalThis.fetch;
+		await store(fetch).read("k");
+		assert.strictEqual(receiver, undefined);
+	});
+
 	test("read: a 404 is 'no session', not an error", async () => {
 		const { fn } = fakeFetch(
 			() => new Response("<Error>NoSuchKey</Error>", { status: 404 }),
