@@ -241,11 +241,19 @@ By default the callback awaits your handler before `200`. For slow handlers, opt
 ```ts
 export default {
   // ✅ return 200 immediately, then finish the handler in the background
-  // waitUntil keeps the platform alive until it settles (fastAck: true = fire-and-forget)
+  // waitUntil keeps the platform alive until it settles
   fetch: (req: Request, _env: unknown, ctx: { waitUntil(promise: Promise<unknown>): void }) =>
     webhookCallback(bot, { secretToken: SECRET, waitUntil: (p) => ctx.waitUntil(p) })(req),
 };
 ```
+
+On a long-running server, `fastAck: true` does the same without `waitUntil`.
+
+**Notes for Cloudflare Workers:**
+
+- Set `compatibility_date` to `2024-10-14` or later. With an older date, a request that is cancelled mid-update can leave later ones hanging.
+- Always pass `waitUntil`, not `fastAck` alone: Workers cancels unfinished work once the response is sent, and the update is lost. `waitUntil` itself allows [up to 30 seconds](https://developers.cloudflare.com/workers/runtime-apis/context/#waituntil) after the response.
+- Wrap platform methods instead of passing them bare: `(p) => ctx.waitUntil(p)`, and `fetch: (input, init) => env.SERVICE.fetch(input, init)` for a service binding. A bare method loses its `this` and throws "Illegal invocation".
 
 **Next.js App Router** (`app/api/bot/route.ts`):
 

@@ -19,6 +19,16 @@ This project adheres to [Semantic Versioning](http://semver.org/).
   ("Illegal invocation") unless a wrapped `fetch` was passed. `fetch` is now
   called without a `this`, in `S3SessionStorage` too.
 
+### Webhooks
+
+- Fixed a cancelled request breaking later updates on Cloudflare Workers when
+  the `Bot` or session is created outside the request handler. If the request
+  ended during `bot.init()`, every later update in that isolate failed; if it
+  ended inside a session handler, every later update for that chat did. Waiting
+  updates now recover. Needs `compatibility_date` 2024-10-14 or later.
+- Documented that Workers needs `waitUntil` (not `fastAck` alone), and that it
+  must be wrapped: `(p) => ctx.waitUntil(p)`.
+
 ## [2.5.0][2.5.0] - 2026-11-26
 
 ### Bot API 10.5 (November 22, 2026)

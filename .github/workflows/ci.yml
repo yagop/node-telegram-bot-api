@@ -76,6 +76,19 @@ jobs:
       - name: Run unit tests with Node
         run: npm run test:node:unit
 
+  workers:
+    name: Workers tests (workerd)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile || bun install
+      - name: Run tests on the Cloudflare Workers runtime
+        run: npm run test:workers
+
   build:
     name: Build (dist)
     runs-on: ubuntu-latest
