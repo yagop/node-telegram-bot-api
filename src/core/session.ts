@@ -38,6 +38,7 @@
 import type { Middleware } from "./compose.js";
 import type { Context } from "./context.js";
 import type { ReplyTrackingOptions } from "./reply-tracking.js";
+import { createKeyLock, createSetupMemo } from "./shared-promise.js";
 
 /** Per-write hints. A store ignores what it cannot honor. */
 export type SessionWriteOptions = {
@@ -201,39 +202,6 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Serializes work per key within this process. Long-polling already dispatches
- * updates one at a time, but webhook invocations do not: without this, two
- * updates for one chat interleave read-modify-write and the later flush drops
- * the earlier one's mutations. Across processes there is no lock: two instances
- * handling updates for one chat are last-writer-wins.
- */
-function createKeyLock(): <R>(key: string, fn: () => Promise<R>) => Promise<R> {
-  const tails = new Map<string, Promise<void>>();
-  return async function runExclusive<R>(key: string, fn: () => Promise<R>): Promise<R> {
-    const prev = tails.get(key) ?? Promise.resolve();
-    let release!: () => void;
-    const mine = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    // `prev` never rejects: `mine` always resolves in the `finally` below.
-    const tail = prev.then(() => mine);
-    tails.set(key, tail);
-    await prev;
-    try {
-      return await fn();
-    } finally {
-      release();
-      // Nothing queued behind us (the map still holds our tail) -> drop the entry
-      // so the map does not grow with every key ever seen. Runs synchronously
-      // with `release()`, so no waiter can slip in between.
-      if (tails.get(key) === tail) {
-        tails.delete(key);
-      }
-    }
-  };
-}
-
-/**
  * Build the session middleware. The result is callable (`bot.use(session)`) and
  * carries `.get(ctx)` - typed once here, so handlers need no per-call generic
  * and no cast:
@@ -263,19 +231,10 @@ export function createSession<T = Record<string, unknown>>(
   const handles = new WeakMap<Context, SessionHandle<T>>();
   const runExclusive = createKeyLock();
 
-  let setup: Promise<void> | undefined;
-  const init = (): Promise<void> => {
-    if (setup === undefined) {
-      setup = Promise.resolve(store.init?.()).then(
-        () => {},
-        (err: unknown) => {
-          setup = undefined; // a transient failure must not be cached forever
-          throw err;
-        }
-      );
-    }
-    return setup;
-  };
+  // The async wrapper also turns a synchronous throw into a rejection.
+  const setup = createSetupMemo(async () => {
+    await store.init?.();
+  });
 
   const middleware = async (ctx: Context, next: () => Promise<void>): Promise<void> => {
     const key = getSessionKey(ctx);
@@ -284,7 +243,7 @@ export function createSession<T = Record<string, unknown>>(
     }
     // Normally already resolved (Bot runs init() at startup); this covers a
     // middleware driven directly, e.g. in tests.
-    await init();
+    await setup.run();
 
     await runExclusive(key, async () => {
       const stored = await store.read(key);
@@ -395,7 +354,7 @@ export function createSession<T = Record<string, unknown>>(
     find(ctx: Context): SessionHandle<T> | undefined {
       return handles.get(ctx);
     },
-    init,
+    init: setup.run,
     async close(): Promise<void> {
       // Close first, then drop the memo - in a `finally`, so a store that throws
       // on the way out does not strand a stale memo and stop a later init() from
@@ -406,7 +365,7 @@ export function createSession<T = Record<string, unknown>>(
       try {
         await store.close?.();
       } finally {
-        setup = undefined;
+        setup.reset();
       }
     },
   });

@@ -68,12 +68,18 @@ export interface WebhookOptions {
    * webhook timeout (which would otherwise cause a redelivery). See the file-level
    * dedup note: handlers should be idempotent when this is enabled.
    *
+   * Serverless runtimes need {@link WebhookOptions.waitUntil} instead: Cloudflare
+   * Workers cancels unfinished work once the response is sent, so with `fastAck`
+   * alone the update is lost.
+   *
    * Implied when {@link WebhookOptions.waitUntil} is provided.
    */
   fastAck?: boolean;
 
   /**
-   * Serverless keep-alive hook (e.g. Cloudflare/Vercel `ctx.waitUntil`). When
+   * Serverless keep-alive hook. Wrap the platform's method, as in
+   * `waitUntil: (p) => ctx.waitUntil(p)`: passed bare (`ctx.waitUntil`) it loses its
+   * `this`, and Cloudflare Workers throws "Illegal invocation". When
    * provided, the background `bot.handleUpdate(update)` promise is handed to it so
    * the runtime keeps the worker alive until the handler settles. Providing this
    * implies fast-ACK behavior (200 returned immediately) even if `fastAck` is unset.

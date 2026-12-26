@@ -18,6 +18,7 @@ import { Api } from "./api.js";
 import { compose, type Middleware } from "./compose.js";
 import { Context } from "./context.js";
 import { type LongPollOptions, longPoll } from "./longpoll.js";
+import { createSetupMemo } from "./shared-promise.js";
 import type { TransportOptions } from "./transport.js";
 
 export interface BotOptions extends TransportOptions {}
@@ -59,7 +60,7 @@ export class Bot {
   private readonly plugins: MiddlewarePlugin[] = [];
   /** Plugins whose `init()` completed, so a retry resumes and `close()` skips the rest. */
   private readonly initialized = new Set<MiddlewarePlugin>();
-  private started?: Promise<void>;
+  private readonly setup = createSetupMemo(() => this.runSetup());
   private controller?: AbortController;
   private running = false;
 
@@ -128,31 +129,26 @@ export class Bot {
    * so a plugin that opens a resource per call cannot leak one per retry.
    */
   init(): Promise<void> {
-    if (this.started === undefined) {
-      this.started = (async () => {
-        // Learn our own identity once, for the command() `@name` compare and
-        // for `botInfo` / `ctx.me`. A bot's username is permanent, so it is
-        // fetched once and kept, with no TTL or refresh. A failure is not
-        // retained (it escapes this memoized promise and is cleared below), so
-        // the next call retries.
-        if (this.ownUser === undefined) {
-          this.ownUser = await this.api.getMe();
-        }
-        for (const plugin of this.plugins) {
-          if (this.initialized.has(plugin)) {
-            continue;
-          }
-          await plugin.init?.();
-          // Marked only on success: a plugin that threw never finished opening,
-          // so `close()` must not try to close it.
-          this.initialized.add(plugin);
-        }
-      })().catch((err: unknown) => {
-        this.started = undefined;
-        throw err;
-      });
+    return this.setup.run();
+  }
+
+  private async runSetup(): Promise<void> {
+    // Learn our own identity once, for the command() `@name` compare and for
+    // `botInfo` / `ctx.me`. A bot's username is permanent, so it is fetched once
+    // and kept, with no TTL or refresh. A failure is not retained, so the next
+    // `init()` retries.
+    if (this.ownUser === undefined) {
+      this.ownUser = await this.api.getMe();
     }
-    return this.started;
+    for (const plugin of this.plugins) {
+      if (this.initialized.has(plugin)) {
+        continue;
+      }
+      await plugin.init?.();
+      // Marked only on success: a plugin that threw never finished opening,
+      // so `close()` must not try to close it.
+      this.initialized.add(plugin);
+    }
   }
 
   /**
@@ -192,7 +188,7 @@ export class Bot {
       // mid-shutdown would otherwise re-run every plugin's init() while teardown
       // is still in progress, and leaving the memo set would stop a later
       // init() from ever running setup again.
-      this.started = undefined;
+      this.setup.reset();
     }
     if (failures.length === 1) {
       throw failures[0];
