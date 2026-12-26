@@ -217,10 +217,13 @@ export class Transport {
     // Build body/init outside the try so a synchronous body-build failure
     // surfaces raw and unretried, not caught and retried as a transport error.
     const init = buildInit(ctx.makeBody(), ctx.headers, composed);
+    // Called as a bare function: `this.fetchImpl(...)` would pass the transport as
+    // `this`, which Cloudflare Workers rejects ("Illegal invocation").
+    const fetchImpl = this.fetchImpl;
     let response: Response;
     let text: string;
     try {
-      response = await this.fetchImpl(ctx.url, init);
+      response = await fetchImpl(ctx.url, init);
       // Read the body inside the try so a mid-stream read failure (connection
       // dropped after the headers) is classified and retried like any other
       // transient transport error, not thrown raw past the error hierarchy.

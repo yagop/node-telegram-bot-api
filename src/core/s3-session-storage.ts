@@ -355,8 +355,10 @@ export class S3SessionStorage implements SessionStore {
     // `host` is signed but must not be sent explicitly: `fetch` derives the Host
     // header from the URL (and forbids setting it), and that value matches.
     delete headers.host;
+    // Called as a bare function: Cloudflare Workers' `fetch` rejects any other `this`.
+    const fetchImpl = this.fetchImpl;
     try {
-      return await this.fetchImpl(url, {
+      return await fetchImpl(url, {
         method,
         headers,
         ...(body !== undefined ? { body } : {}),

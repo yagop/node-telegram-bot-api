@@ -355,4 +355,15 @@ describe("Transport", () => {
     await tr.request("getMe");
     assert.strictEqual(calls[0]!.url, `http://localhost:8081/bot${TOKEN}/getMe`);
   });
+
+  test("fetch is called without a receiver (Cloudflare Workers rejects any other `this`)", async () => {
+    let receiver: unknown = "not called";
+    const fetch = async function (this: unknown) {
+      receiver = this;
+      return new Response(JSON.stringify({ ok: true, result: true }));
+    } as unknown as typeof globalThis.fetch;
+    const tr = new Transport(TOKEN, { fetch });
+    await tr.request("getMe");
+    assert.strictEqual(receiver, undefined);
+  });
 });

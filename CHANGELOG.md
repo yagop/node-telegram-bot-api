@@ -13,6 +13,12 @@ This project adheres to [Semantic Versioning](http://semver.org/).
   next major version. 2.5.0's note that it was "not deprecated" is superseded
   by this entry.
 
+### Transport
+
+- Fixed every request failing on Cloudflare Workers with `NetworkError`
+  ("Illegal invocation") unless a wrapped `fetch` was passed. `fetch` is now
+  called without a `this`, in `S3SessionStorage` too.
+
 ## [2.5.0][2.5.0] - 2026-11-26
 
 ### Bot API 10.5 (November 22, 2026)
