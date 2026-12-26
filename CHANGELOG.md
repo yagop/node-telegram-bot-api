@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased][Unreleased]
 
+## [2.5.1][2.5.1] - 2026-12-26
+
 ### Context shortcuts
 
 - **Deprecated:** the positional `ctx.reply(text, options?)` form, in favor of
@@ -1521,4 +1523,5 @@ Fixed:
 [2.4.0]:https://github.com/yagop/node-telegram-bot-api/releases/tag/v2.4.0
 [2.4.1]:https://github.com/yagop/node-telegram-bot-api/releases/tag/v2.4.1
 [2.5.0]:https://github.com/yagop/node-telegram-bot-api/releases/tag/v2.5.0
-[Unreleased]:https://github.com/yagop/node-telegram-bot-api/compare/v2.5.0...master
+[2.5.1]:https://github.com/yagop/node-telegram-bot-api/releases/tag/v2.5.1
+[Unreleased]:https://github.com/yagop/node-telegram-bot-api/compare/v2.5.1...master
