@@ -15,7 +15,13 @@
  */
 
 import type { Bot } from "./bot.js";
+import { debug } from "./debug.js";
 import { type WebhookOptions, webhookCallback } from "./webhook.js";
+
+const log = debug("webhook");
+
+/** Cap on a raw request body. Far above any real `Update`, so it only stops abuse. */
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 /**
  * Minimal structural shape of a Node-style request (Express / Connect / Node http).
@@ -64,6 +70,10 @@ export function nextAppWebhook(
  * `Buffer`/`Uint8Array` is decoded, and anything else (a parsed object) is
  * re-stringified. With no `req.body`, the raw stream is drained - decoding
  * `Uint8Array` chunks via the Web-standard `TextDecoder` (no node `Buffer`).
+ *
+ * Throws if the raw stream is larger than {@link MAX_BODY_BYTES}. The excess is
+ * still drained (not stored): leaving the loop early would destroy the socket
+ * before the response is sent.
  */
 async function readBody(req: NodeLikeRequest): Promise<string> {
   const pre = req.body;
@@ -79,22 +89,67 @@ async function readBody(req: NodeLikeRequest): Promise<string> {
 
   const decoder = new TextDecoder();
   let body = "";
+  let size = 0;
   for await (const chunk of req) {
-    body += typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
+    size += chunk.length;
+    if (size <= MAX_BODY_BYTES) {
+      body += typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
+    } else {
+      body = "";
+    }
+  }
+  if (size > MAX_BODY_BYTES) {
+    throw new Error(`request body is larger than ${MAX_BODY_BYTES} bytes`);
   }
   body += decoder.decode(); // flush any trailing multi-byte sequence
   return body;
 }
 
 /**
+ * Build the Web `Request` for a Node-style request. The body is lazy: with
+ * `highWaterMark: 0` the stream reads `req` only when the callback parses it, so a
+ * request with a bad method or secret is rejected before its body is buffered.
+ */
+function toRequest(req: NodeLikeRequest): Request {
+  // Copy single-value headers into a Web `Headers`. Array-valued headers
+  // (rare for webhook requests) are joined per the HTTP convention.
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (value === undefined) {
+      continue;
+    }
+    headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+  }
+
+  const method = req.method ?? "POST";
+  const init: RequestInit & { duplex: "half" } = { method, headers, duplex: "half" };
+  // Node's `Request` throws on a GET/HEAD with a body, even an empty string.
+  if (method !== "GET" && method !== "HEAD") {
+    init.body = new ReadableStream<Uint8Array>(
+      {
+        async pull(controller) {
+          controller.enqueue(new TextEncoder().encode(await readBody(req)));
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 }
+    );
+  }
+  return new Request(`http://localhost${req.url ?? "/"}`, init);
+}
+
+/**
  * An `(req, res) => Promise<void>` handler for Express / Connect / Next.js Pages
- * API. Reads the request body, builds a Web `Request`, runs the core callback, and
- * writes the Web `Response` back onto `res`.
+ * API. Builds a Web `Request`, runs the core callback, and writes the Web
+ * `Response` back onto `res`.
  *
  * Body source: if a parser already populated `req.body` (e.g. `express.json()`,
  * which also *consumes* the stream) it is used directly; otherwise the raw stream
- * is drained. This works whether or not a body parser ran upstream - draining
- * unconditionally would yield an empty body behind a global `express.json()`.
+ * is drained, up to 4 MiB. This works whether or not a body parser ran upstream -
+ * draining unconditionally would yield an empty body behind a global `express.json()`.
+ *
+ * A failed request never rejects the returned promise: Express 4 ignores it, so a
+ * rejection (e.g. a client that disconnects mid-body) would crash the process.
  */
 export function nodeFrameworkWebhook(
   bot: Bot,
@@ -103,28 +158,13 @@ export function nodeFrameworkWebhook(
   const handle = webhookCallback(bot, options);
 
   return async function nodeHandler(req: NodeLikeRequest, res: NodeLikeResponse): Promise<void> {
-    const method = req.method ?? "POST";
-    // Node's `Request` throws on a GET/HEAD with a body, even an empty string.
-    const hasBody = method !== "GET" && method !== "HEAD";
-    const body = hasBody ? await readBody(req) : undefined;
-
-    // Copy single-value headers into a Web `Headers`. Array-valued headers
-    // (rare for webhook requests) are joined per the HTTP convention.
-    const headers = new Headers();
-    for (const [name, value] of Object.entries(req.headers)) {
-      if (value === undefined) {
-        continue;
-      }
-      headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+    let response: Response;
+    try {
+      response = await handle(toRequest(req));
+    } catch (err) {
+      log("handler error: %s", String(err));
+      response = new Response("Internal Server Error", { status: 500 });
     }
-
-    const request = new Request(`http://localhost${req.url ?? "/"}`, {
-      method,
-      headers,
-      body,
-    });
-
-    const response = await handle(request);
     res.statusCode = response.status;
     res.end(await response.text());
   };

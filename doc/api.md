@@ -1051,13 +1051,16 @@ export const POST = nextAppWebhook(bot);
 ### `nodeFrameworkWebhook()`
 
 An `(req, res) => Promise<void>` handler for Express / Connect / Next.js Pages
-API. Reads the request body, builds a Web `Request`, runs the core callback, and
-writes the Web `Response` back onto `res`.
+API. Builds a Web `Request`, runs the core callback, and writes the Web
+`Response` back onto `res`.
 
 Body source: if a parser already populated `req.body` (e.g. `express.json()`,
 which also *consumes* the stream) it is used directly; otherwise the raw stream
-is drained. This works whether or not a body parser ran upstream - draining
-unconditionally would yield an empty body behind a global `express.json()`.
+is drained, up to 4 MiB. This works whether or not a body parser ran upstream -
+draining unconditionally would yield an empty body behind a global `express.json()`.
+
+A failed request never rejects the returned promise: Express 4 ignores it, so a
+rejection (e.g. a client that disconnects mid-body) would crash the process.
 
 | Param | Type |
 | --- | --- |

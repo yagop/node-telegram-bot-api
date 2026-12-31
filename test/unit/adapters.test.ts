@@ -120,3 +120,68 @@ describe("nodeFrameworkWebhook method", () => {
     assert.strictEqual(received.length, 1);
   });
 });
+
+describe("nodeFrameworkWebhook hostile requests", () => {
+  /** Replace the raw stream of a request with `stream`. */
+  function withStream(stream: () => AsyncGenerator<string | Uint8Array>): NodeLikeRequest {
+    return { ...fakeReq(), [Symbol.asyncIterator]: stream };
+  }
+
+  for (const [name, method, status] of [
+    ["a bad secret", "POST", 401],
+    ["a bad method", "PUT", 405],
+  ] as const) {
+    test(`${name} -> ${status} without reading the body`, async () => {
+      const { bot } = fakeBot();
+      const handle = nodeFrameworkWebhook(bot, { secretToken: "s" });
+      const res = fakeRes();
+      let reads = 0;
+      const req = withStream(async function* () {
+        reads++;
+        yield "{}";
+      });
+      await handle({ ...req, method }, res);
+      assert.strictEqual(res.statusCode, status);
+      assert.strictEqual(reads, 0);
+    });
+  }
+
+  test("a client that disconnects mid-body does not reject the handler", async () => {
+    const { bot, received } = fakeBot();
+    const handle = nodeFrameworkWebhook(bot, { allowUnauthenticated: true });
+    const res = fakeRes();
+    const req = withStream(async function* () {
+      yield '{"update_id":';
+      throw new Error("aborted");
+    });
+    await handle(req, res); // Express 4 ignores this promise: a rejection kills the process
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(received.length, 0);
+  });
+
+  test("a request that cannot become a Web Request -> 500, not a rejection", async () => {
+    const { bot, received } = fakeBot();
+    const handle = nodeFrameworkWebhook(bot, { allowUnauthenticated: true });
+    const res = fakeRes();
+    await handle({ ...fakeReq(), headers: { "bad name": "x" } }, res);
+    assert.strictEqual(res.statusCode, 500);
+    assert.strictEqual(received.length, 0);
+  });
+
+  test("a raw body over 4 MiB -> 400, drained but not dispatched", async () => {
+    const { bot, received } = fakeBot();
+    const handle = nodeFrameworkWebhook(bot, { allowUnauthenticated: true });
+    const res = fakeRes();
+    const mib = new Uint8Array(1024 * 1024).fill(0x20); // valid JSON whitespace
+    let drained = false;
+    const req = withStream(async function* () {
+      for (let i = 0; i < 5; i++) yield mib;
+      yield JSON.stringify(UPDATE);
+      drained = true;
+    });
+    await handle(req, res);
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(drained, true);
+    assert.strictEqual(received.length, 0);
+  });
+});
