@@ -69,8 +69,8 @@ describe("webhook server rejections", () => {
       assert.strictEqual(await send("GET", "ignored"), 405);
       // Nor may the unread body of a POST with a bad secret.
       assert.strictEqual(await send("POST", "ignored", "bad"), 401);
-      // Over the 32 MiB cap: the response still arrives on the same socket.
-      assert.strictEqual(await send("POST", " ".repeat(33 * 1024 * 1024)), 400);
+      // Over the 256 MiB cap: the response still arrives on the same socket.
+      assert.strictEqual(await send("POST", " ".repeat(257 * 1024 * 1024)), 400);
       assert.strictEqual(await send("POST", '{"update_id":1}'), 200);
     } finally {
       agent.destroy();

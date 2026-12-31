@@ -25,7 +25,7 @@ const log = debug("webhook");
  * `Update` size. Deliberately generous (an update is normally a few KB), because
  * Telegram keeps redelivering an update that is rejected.
  */
-const MAX_BODY_BYTES = 32 * 1024 * 1024;
+const MAX_BODY_BYTES = 256 * 1024 * 1024;
 
 /**
  * Minimal structural shape of a Node-style request (Express / Connect / Node http).
@@ -149,7 +149,7 @@ function toRequest(req: NodeLikeRequest): Request {
  *
  * Body source: if a parser already populated `req.body` (e.g. `express.json()`,
  * which also *consumes* the stream) it is used directly; otherwise the raw stream
- * is drained, up to 32 MiB. This works whether or not a body parser ran upstream -
+ * is drained, up to 256 MiB. This works whether or not a body parser ran upstream -
  * draining unconditionally would yield an empty body behind a global `express.json()`.
  *
  * A failed request never rejects the returned promise: Express 4 ignores it, so a

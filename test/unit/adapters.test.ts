@@ -168,14 +168,14 @@ describe("nodeFrameworkWebhook hostile requests", () => {
     assert.strictEqual(received.length, 0);
   });
 
-  test("a raw body over 32 MiB -> 400, drained but not dispatched", async () => {
+  test("a raw body over 256 MiB -> 400, drained but not dispatched", async () => {
     const { bot, received } = fakeBot();
     const handle = nodeFrameworkWebhook(bot, { allowUnauthenticated: true });
     const res = fakeRes();
     const mib = new Uint8Array(1024 * 1024).fill(0x20); // valid JSON whitespace
     let drained = false;
     const req = withStream(async function* () {
-      for (let i = 0; i < 33; i++) yield mib;
+      for (let i = 0; i < 257; i++) yield mib;
       yield JSON.stringify(UPDATE);
       drained = true;
     });
