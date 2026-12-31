@@ -86,3 +86,37 @@ describe("nodeFrameworkWebhook body source", () => {
     assert.strictEqual(received.length, 0);
   });
 });
+
+describe("nodeFrameworkWebhook method", () => {
+  // Node's `Request` throws on a GET/HEAD with a body, so these used to reject.
+  for (const method of ["GET", "HEAD", "PUT"]) {
+    test(`${method} -> 405`, async () => {
+      const { bot, received } = fakeBot();
+      const handle = nodeFrameworkWebhook(bot, { secretToken: "s" });
+      const res = fakeRes();
+      await handle({ ...fakeReq(), method }, res);
+      assert.strictEqual(res.statusCode, 405);
+      assert.strictEqual(res.body, "Method Not Allowed");
+      assert.strictEqual(received.length, 0);
+    });
+  }
+
+  test("GET with a pre-parsed body -> 405", async () => {
+    const { bot, received } = fakeBot();
+    const handle = nodeFrameworkWebhook(bot, { allowUnauthenticated: true });
+    const res = fakeRes();
+    // Express 4's `express.json()` sets `req.body = {}` on a GET.
+    await handle({ ...fakeReq({ body: {} }), method: "GET" }, res);
+    assert.strictEqual(res.statusCode, 405);
+    assert.strictEqual(received.length, 0);
+  });
+
+  test("a missing method is still treated as POST", async () => {
+    const { bot, received } = fakeBot();
+    const handle = nodeFrameworkWebhook(bot, { allowUnauthenticated: true });
+    const res = fakeRes();
+    await handle({ ...fakeReq({ body: UPDATE }), method: undefined }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(received.length, 1);
+  });
+});

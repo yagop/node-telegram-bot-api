@@ -40,6 +40,41 @@ function keepAliveGet(port: number, path: string, agent: http.Agent): Promise<vo
   });
 }
 
+describe("webhook server method", () => {
+  test("GET and HEAD on the webhook path -> 405, and the connection stays usable", async () => {
+    const server = createWebhookServer(fakeBot(), { path: "/", secretToken: "s" });
+    const port = await listen(server);
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+    const send = (method: string, body = ""): Promise<number | undefined> =>
+      new Promise((resolve, reject) => {
+        const headers = {
+          "x-telegram-bot-api-secret-token": "s",
+          "content-length": String(body.length),
+        };
+        const req = http.request(
+          { host: "127.0.0.1", port, path: "/", method, agent, headers },
+          (res) => {
+            res.on("data", () => {});
+            res.on("end", () => resolve(res.statusCode));
+          },
+        );
+        req.on("error", reject);
+        req.end(body);
+      });
+
+    try {
+      assert.strictEqual(await send("GET"), 405);
+      assert.strictEqual(await send("HEAD"), 405);
+      // The body of a GET is left unread; it must not leak into the next request.
+      assert.strictEqual(await send("GET", "ignored"), 405);
+      assert.strictEqual(await send("POST", '{"update_id":1}'), 200);
+    } finally {
+      agent.destroy();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
+
 describe("webhook server shutdown", () => {
   // The hang #1350's second half describes: `server.close()` alone waits for
   // every existing connection to end, so an idle keep-alive socket keeps the

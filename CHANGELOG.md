@@ -5,6 +5,13 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased][Unreleased]
 
+### Webhooks
+
+- Fixed `GET` and `HEAD` requests to a Node webhook (`createWebhookServer`,
+  `startWebhook`, `nodeFrameworkWebhook`, `nextPagesWebhook`) failing with a
+  `TypeError`, which the built-in server answered with a 500. They now get the
+  same 405 as every other non-`POST` method.
+
 ## [2.5.1][2.5.1] - 2026-12-26
 
 ### Context shortcuts

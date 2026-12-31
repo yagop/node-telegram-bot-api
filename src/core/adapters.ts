@@ -103,7 +103,10 @@ export function nodeFrameworkWebhook(
   const handle = webhookCallback(bot, options);
 
   return async function nodeHandler(req: NodeLikeRequest, res: NodeLikeResponse): Promise<void> {
-    const body = await readBody(req);
+    const method = req.method ?? "POST";
+    // Node's `Request` throws on a GET/HEAD with a body, even an empty string.
+    const hasBody = method !== "GET" && method !== "HEAD";
+    const body = hasBody ? await readBody(req) : undefined;
 
     // Copy single-value headers into a Web `Headers`. Array-valued headers
     // (rare for webhook requests) are joined per the HTTP convention.
@@ -116,7 +119,7 @@ export function nodeFrameworkWebhook(
     }
 
     const request = new Request(`http://localhost${req.url ?? "/"}`, {
-      method: req.method ?? "POST",
+      method,
       headers,
       body,
     });
