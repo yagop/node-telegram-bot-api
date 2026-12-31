@@ -291,6 +291,8 @@ await startWebhook(new Bot(TOKEN), { port: 8080, path: "/telegram", secretToken:
 
 Register the URL once: `api.setWebhook({ url, secret_token })`. The `secret_token` is the only thing authenticating callers (payloads aren't signed) - treat it as required in production, and terminate TLS at your proxy.
 
+On Express and the self-hosted server, `maxBodyBytes` limits the request body (default 256 MiB; a larger one gets a 400). Lower it if you use `allowUnauthenticated`. It does not apply when a parser such as `express.json()` reads the body first: the limit of the parser applies.
+
 ## 💾 Sessions
 
 Opt-in session middleware adds a persistent, per-chat bag, reached from the context with **`ctx.getSession<T>()`**. The `store` is **required** - no implicit default, so the durability choice is always explicit. Nothing lives in process memory between updates (only what the store persists), so the same code works under one-invocation-per-update serverless and under long-polling.

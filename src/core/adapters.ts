@@ -16,16 +16,30 @@
 
 import type { Bot } from "./bot.js";
 import { debug } from "./debug.js";
+import { TelegramBotError } from "./errors.js";
 import { type WebhookOptions, webhookCallback } from "./webhook.js";
 
 const log = debug("webhook");
 
 /**
- * Cap on a raw request body. Our own choice: Telegram documents no maximum
+ * Default cap on a raw request body. Our own choice: Telegram documents no maximum
  * `Update` size. Deliberately generous (an update is normally a few KB), because
  * Telegram keeps redelivering an update that is rejected.
  */
-const MAX_BODY_BYTES = 256 * 1024 * 1024;
+const DEFAULT_MAX_BODY_BYTES = 256 * 1024 * 1024;
+
+/** Options of the `(req, res)` webhook handlers, which read the request body themselves. */
+export interface NodeWebhookOptions extends WebhookOptions {
+  /**
+   * Largest raw request body to accept, in bytes; a larger one gets a 400. Default
+   * 256 MiB; `Infinity` removes the limit. Lower it when `allowUnauthenticated` is
+   * set: without a secret token, any caller can make the bot buffer a body.
+   *
+   * Not applied when an upstream parser already read the body (`req.body` is set):
+   * the limit of that parser applies, e.g. 100 KB for `express.json()`.
+   */
+  maxBodyBytes?: number;
+}
 
 /**
  * Minimal structural shape of a Node-style request (Express / Connect / Node http).
@@ -75,11 +89,11 @@ export function nextAppWebhook(
  * re-stringified. With no `req.body`, the raw stream is drained - decoding
  * `Uint8Array` chunks via the Web-standard `TextDecoder` (no node `Buffer`).
  *
- * Throws if the raw stream is larger than {@link MAX_BODY_BYTES}. The excess is
- * still drained (not stored): leaving the loop early would destroy the socket
- * before the response is sent.
+ * Throws if the raw stream is larger than `maxBytes`. The excess is still drained
+ * (not stored): leaving the loop early would destroy the socket before the
+ * response is sent.
  */
-async function readBody(req: NodeLikeRequest): Promise<string> {
+async function readBody(req: NodeLikeRequest, maxBytes: number): Promise<string> {
   const pre = req.body;
   if (pre !== undefined && pre !== null) {
     if (typeof pre === "string") {
@@ -96,14 +110,14 @@ async function readBody(req: NodeLikeRequest): Promise<string> {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size <= MAX_BODY_BYTES) {
+    if (size <= maxBytes) {
       body += typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
     } else {
       body = "";
     }
   }
-  if (size > MAX_BODY_BYTES) {
-    throw new Error(`request body is larger than ${MAX_BODY_BYTES} bytes`);
+  if (size > maxBytes) {
+    throw new Error(`request body is larger than ${maxBytes} bytes`);
   }
   body += decoder.decode(); // flush any trailing multi-byte sequence
   return body;
@@ -114,7 +128,7 @@ async function readBody(req: NodeLikeRequest): Promise<string> {
  * `highWaterMark: 0` the stream reads `req` only when the callback parses it, so a
  * request with a bad method or secret is rejected before its body is buffered.
  */
-function toRequest(req: NodeLikeRequest): Request {
+function toRequest(req: NodeLikeRequest, maxBodyBytes: number): Request {
   // Copy single-value headers into a Web `Headers`. Array-valued headers
   // (rare for webhook requests) are joined per the HTTP convention.
   const headers = new Headers();
@@ -132,7 +146,7 @@ function toRequest(req: NodeLikeRequest): Request {
     init.body = new ReadableStream<Uint8Array>(
       {
         async pull(controller) {
-          controller.enqueue(new TextEncoder().encode(await readBody(req)));
+          controller.enqueue(new TextEncoder().encode(await readBody(req, maxBodyBytes)));
           controller.close();
         },
       },
@@ -149,7 +163,7 @@ function toRequest(req: NodeLikeRequest): Request {
  *
  * Body source: if a parser already populated `req.body` (e.g. `express.json()`,
  * which also *consumes* the stream) it is used directly; otherwise the raw stream
- * is drained, up to 256 MiB. This works whether or not a body parser ran upstream -
+ * is drained, up to `maxBodyBytes`. This works whether or not a body parser ran upstream -
  * draining unconditionally would yield an empty body behind a global `express.json()`.
  *
  * A failed request never rejects the returned promise: Express 4 ignores it, so a
@@ -157,14 +171,21 @@ function toRequest(req: NodeLikeRequest): Request {
  */
 export function nodeFrameworkWebhook(
   bot: Bot,
-  options?: WebhookOptions
+  options?: NodeWebhookOptions
 ): (req: NodeLikeRequest, res: NodeLikeResponse) => Promise<void> {
   const handle = webhookCallback(bot, options);
+  const maxBodyBytes = options?.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+  // Negated so that NaN is refused too: every comparison with it is false.
+  if (!(maxBodyBytes > 0)) {
+    throw new TelegramBotError("Invalid `maxBodyBytes`: must be a number greater than 0.", {
+      code: "EPARAM",
+    });
+  }
 
   return async function nodeHandler(req: NodeLikeRequest, res: NodeLikeResponse): Promise<void> {
     let response: Response;
     try {
-      response = await handle(toRequest(req));
+      response = await handle(toRequest(req, maxBodyBytes));
     } catch (err) {
       log("handler error: %s", String(err));
       response = new Response("Internal Server Error", { status: 500 });
@@ -187,7 +208,7 @@ export function registerExpressWebhook(
   app: {
     post(path: string, handler: (req: NodeLikeRequest, res: NodeLikeResponse) => unknown): unknown;
   },
-  options: WebhookOptions & { path: string }
+  options: NodeWebhookOptions & { path: string }
 ): void {
   app.post(options.path, nodeFrameworkWebhook(bot, options));
 }

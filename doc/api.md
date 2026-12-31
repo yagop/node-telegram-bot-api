@@ -1056,7 +1056,7 @@ API. Builds a Web `Request`, runs the core callback, and writes the Web
 
 Body source: if a parser already populated `req.body` (e.g. `express.json()`,
 which also *consumes* the stream) it is used directly; otherwise the raw stream
-is drained, up to 256 MiB. This works whether or not a body parser ran upstream -
+is drained, up to `maxBodyBytes`. This works whether or not a body parser ran upstream -
 draining unconditionally would yield an empty body behind a global `express.json()`.
 
 A failed request never rejects the returned promise: Express 4 ignores it, so a
@@ -1065,7 +1065,7 @@ rejection (e.g. a client that disconnects mid-body) would crash the process.
 | Param | Type |
 | --- | --- |
 | `bot` | [Bot](#bot) |
-| `options?` | [WebhookOptions](#webhookoptions) |
+| `options?` | [NodeWebhookOptions](#nodewebhookoptions) |
 
 **Returns:** (req: [NodeLikeRequest](#nodelikerequest), res: [NodeLikeResponse](#nodelikeresponse)) => Promise<void>
 
@@ -1082,7 +1082,7 @@ registerExpressWebhook(bot, app, { path: "/telegram", secretToken });
 | --- | --- |
 | `bot` | [Bot](#bot) |
 | `app` | { post: (path: string, handler: (req: [NodeLikeRequest](#nodelikerequest), res: [NodeLikeResponse](#nodelikeresponse)) => unknown) => unknown } |
-| `options` | [WebhookOptions](#webhookoptions) & { path: string } |
+| `options` | [NodeWebhookOptions](#nodewebhookoptions) & { path: string } |
 
 **Returns:** void
 
@@ -1333,6 +1333,18 @@ Minimal structural shape of a Node-style response.
 | --- | --- |
 | `statusCode` | number |
 
+### `NodeWebhookOptions`
+
+Options of the `(req, res)` webhook handlers, which read the request body themselves.
+
+| Property | Type |
+| --- | --- |
+| `allowUnauthenticated`? | boolean |
+| `fastAck`? | boolean |
+| `maxBodyBytes`? | number |
+| `secretToken`? | string |
+| `waitUntil`? | (promise: Promise<unknown>) => void |
+
 ### `RateLimitOptions`
 
 Requests-per-second limits. Either field may be omitted to disable that tier.
@@ -1375,11 +1387,14 @@ Options for a table block; `caption` is rich text.
 
 ### `StartWebhookOptions`
 
+Options of the `(req, res)` webhook handlers, which read the request body themselves.
+
 | Property | Type |
 | --- | --- |
 | `allowUnauthenticated`? | boolean |
 | `fastAck`? | boolean |
 | `hostname`? | string |
+| `maxBodyBytes`? | number |
 | `path`? | string |
 | `port` | number |
 | `secretToken`? | string |
@@ -1409,10 +1424,13 @@ Options for a table block; `caption` is rich text.
 
 ### `WebhookServerOptions`
 
+Options of the `(req, res)` webhook handlers, which read the request body themselves.
+
 | Property | Type |
 | --- | --- |
 | `allowUnauthenticated`? | boolean |
 | `fastAck`? | boolean |
+| `maxBodyBytes`? | number |
 | `path`? | string |
 | `secretToken`? | string |
 | `waitUntil`? | (promise: Promise<unknown>) => void |
@@ -10432,7 +10450,7 @@ const UPDATE_TYPES: readonly ["message", "edited_message", "channel_post", "edit
 Next.js Pages API uses the same `(req, res)` handler.
 
 ```ts
-const nextPagesWebhook: (bot: [Bot](#bot), options?: [WebhookOptions](#webhookoptions)) => (req: [NodeLikeRequest](#nodelikerequest), res: [NodeLikeResponse](#nodelikeresponse)) => Promise<void>;
+const nextPagesWebhook: (bot: [Bot](#bot), options?: [NodeWebhookOptions](#nodewebhookoptions)) => (req: [NodeLikeRequest](#nodelikerequest), res: [NodeLikeResponse](#nodelikeresponse)) => Promise<void>;
 ```
 
 ### `session`

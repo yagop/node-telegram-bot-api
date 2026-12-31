@@ -19,7 +19,10 @@ This project adheres to [Semantic Versioning](http://semver.org/).
   or 500.
 - **Security:** the same handlers, `createWebhookServer` and `startWebhook` now
   check the method and the secret token before they read the body, so a caller
-  without the token cannot fill the memory. A raw body over 256 MiB gets a 400.
+  without the token cannot fill the memory.
+- Added `maxBodyBytes` to the same handlers: a larger raw body gets a 400.
+  Default 256 MiB; `Infinity` removes the limit. Lower it if you use
+  `allowUnauthenticated`.
 
 ## [2.5.1][2.5.1] - 2026-12-26
 

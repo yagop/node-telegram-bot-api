@@ -42,7 +42,8 @@ function keepAliveGet(port: number, path: string, agent: http.Agent): Promise<vo
 
 describe("webhook server rejections", () => {
   test("405, 401 and 400 leave the connection usable", async () => {
-    const server = createWebhookServer(fakeBot(), { path: "/", secretToken: "s" });
+    const maxBodyBytes = 1024 * 1024;
+    const server = createWebhookServer(fakeBot(), { path: "/", secretToken: "s", maxBodyBytes });
     const port = await listen(server);
     const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
     const send = (method: string, body = "", secret = "s"): Promise<number | undefined> =>
@@ -69,8 +70,8 @@ describe("webhook server rejections", () => {
       assert.strictEqual(await send("GET", "ignored"), 405);
       // Nor may the unread body of a POST with a bad secret.
       assert.strictEqual(await send("POST", "ignored", "bad"), 401);
-      // Over the 256 MiB cap: the response still arrives on the same socket.
-      assert.strictEqual(await send("POST", " ".repeat(257 * 1024 * 1024)), 400);
+      // Over `maxBodyBytes`: the response still arrives on the same socket.
+      assert.strictEqual(await send("POST", " ".repeat(5 * 1024 * 1024)), 400);
       assert.strictEqual(await send("POST", '{"update_id":1}'), 200);
     } finally {
       agent.destroy();

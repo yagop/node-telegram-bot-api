@@ -13,13 +13,13 @@ import http from "node:http";
 import {
   type NodeLikeRequest,
   type NodeLikeResponse,
+  type NodeWebhookOptions,
   nodeFrameworkWebhook,
 } from "../core/adapters.js";
 import type { Bot } from "../core/bot.js";
-import type { WebhookOptions } from "../core/webhook.js";
 import { withShutdownSignals } from "./signals.js";
 
-export interface WebhookServerOptions extends WebhookOptions {
+export interface WebhookServerOptions extends NodeWebhookOptions {
   /** Only requests to this path are handled; others get 404. Default `/`. */
   path?: string;
 }

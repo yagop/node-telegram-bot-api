@@ -168,7 +168,32 @@ describe("nodeFrameworkWebhook hostile requests", () => {
     assert.strictEqual(received.length, 0);
   });
 
-  test("a raw body over 256 MiB -> 400, drained but not dispatched", async () => {
+  test("maxBodyBytes is inclusive, and counts bytes", async () => {
+    const bytes = new TextEncoder().encode('{"update_id":7,"x":"\u00f1"}');
+    for (const [maxBodyBytes, status] of [
+      [bytes.length, 200],
+      [bytes.length - 1, 400],
+      [Infinity, 200],
+    ] as const) {
+      const { bot, received } = fakeBot();
+      const handle = nodeFrameworkWebhook(bot, { allowUnauthenticated: true, maxBodyBytes });
+      const res = fakeRes();
+      await handle(fakeReq({ chunks: [bytes.slice(0, 5), bytes.slice(5)] }), res);
+      assert.strictEqual(res.statusCode, status);
+      assert.strictEqual(received.length, status === 200 ? 1 : 0);
+    }
+  });
+
+  test("an invalid maxBodyBytes throws at setup", () => {
+    for (const maxBodyBytes of [0, -1, NaN]) {
+      assert.throws(
+        () => nodeFrameworkWebhook(fakeBot().bot, { secretToken: "s", maxBodyBytes }),
+        { code: "EPARAM" },
+      );
+    }
+  });
+
+  test("a raw body over the default 256 MiB -> 400, drained but not dispatched", async () => {
     const { bot, received } = fakeBot();
     const handle = nodeFrameworkWebhook(bot, { allowUnauthenticated: true });
     const res = fakeRes();
