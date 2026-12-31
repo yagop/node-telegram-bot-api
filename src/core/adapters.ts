@@ -23,8 +23,9 @@ const log = debug("webhook");
 
 /**
  * Default cap on a raw request body. Our own choice: Telegram documents no maximum
- * `Update` size. Deliberately generous (an update is normally a few KB), because
- * Telegram keeps redelivering an update that is rejected.
+ * `Update` size, but its open-source server (tdlib/telegram-bot-api) does not queue
+ * one over 512 KiB. Far above that on purpose: a rejected update is retried, holds
+ * back the later ones of the same chat, and is lost when it expires.
  */
 const DEFAULT_MAX_BODY_BYTES = 256 * 1024 * 1024;
 
