@@ -19,7 +19,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
   or 500.
 - **Security:** the same handlers, `createWebhookServer` and `startWebhook` now
   check the method and the secret token before they read the body, so a caller
-  without the token cannot fill the memory. A raw body over 4 MiB gets a 400.
+  without the token cannot fill the memory. A raw body over 32 MiB gets a 400.
 
 ## [2.5.1][2.5.1] - 2026-12-26
 
