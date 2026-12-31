@@ -80,47 +80,37 @@ export function nextAppWebhook(
   return webhookCallback(bot, options);
 }
 
-/**
- * Resolve the request body to a JSON string the core callback can parse.
- *
- * Prefers a pre-parsed `req.body` (an upstream parser both populates it and
- * consumes the stream, so re-draining would yield ""): a string passes through, a
- * `Buffer`/`Uint8Array` is decoded, and anything else (a parsed object) is
- * re-stringified. With no `req.body`, the raw stream is drained - decoding
- * `Uint8Array` chunks via the Web-standard `TextDecoder` (no node `Buffer`).
- *
- * Throws if the raw stream is larger than `maxBytes`. The excess is still drained
- * (not stored): leaving the loop early would destroy the socket before the
- * response is sent.
- */
-async function readBody(req: NodeLikeRequest, maxBytes: number): Promise<string> {
-  const pre = req.body;
-  if (pre !== undefined && pre !== null) {
-    if (typeof pre === "string") {
-      return pre;
-    }
-    if (pre instanceof Uint8Array) {
-      return new TextDecoder().decode(pre);
-    }
-    return JSON.stringify(pre);
+/** Bytes pass through, a string is encoded, and anything else (a parsed object) is stringified. */
+function toBytes(data: unknown): Uint8Array {
+  if (data instanceof Uint8Array) {
+    return data;
   }
+  return new TextEncoder().encode(typeof data === "string" ? data : JSON.stringify(data));
+}
 
-  const decoder = new TextDecoder();
-  let body = "";
+/**
+ * Yield the request body as bytes. Prefers a pre-parsed `req.body` (the upstream
+ * parser already consumed the stream), otherwise forwards the raw stream.
+ *
+ * Throws if the raw stream is larger than `maxBytes`, but only after draining it:
+ * leaving the loop early would destroy the socket before the response is sent.
+ */
+async function* readBody(req: NodeLikeRequest, maxBytes: number): AsyncGenerator<Uint8Array> {
+  if (req.body !== undefined && req.body !== null) {
+    yield toBytes(req.body);
+    return;
+  }
   let size = 0;
   for await (const chunk of req) {
-    size += chunk.length;
+    const bytes = toBytes(chunk);
+    size += bytes.length;
     if (size <= maxBytes) {
-      body += typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
-    } else {
-      body = "";
+      yield bytes;
     }
   }
   if (size > maxBytes) {
     throw new Error(`request body is larger than ${maxBytes} bytes`);
   }
-  body += decoder.decode(); // flush any trailing multi-byte sequence
-  return body;
 }
 
 /**
@@ -143,11 +133,16 @@ function toRequest(req: NodeLikeRequest, maxBodyBytes: number): Request {
   const init: RequestInit & { duplex: "half" } = { method, headers, duplex: "half" };
   // Node's `Request` throws on a GET/HEAD with a body, even an empty string.
   if (method !== "GET" && method !== "HEAD") {
+    const chunks = readBody(req, maxBodyBytes);
     init.body = new ReadableStream<Uint8Array>(
       {
         async pull(controller) {
-          controller.enqueue(new TextEncoder().encode(await readBody(req, maxBodyBytes)));
-          controller.close();
+          const { done, value } = await chunks.next();
+          if (done) {
+            controller.close();
+          } else {
+            controller.enqueue(value);
+          }
         },
       },
       { highWaterMark: 0 }

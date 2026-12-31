@@ -169,18 +169,23 @@ describe("nodeFrameworkWebhook hostile requests", () => {
   });
 
   test("maxBodyBytes is inclusive, and counts bytes", async () => {
-    const bytes = new TextEncoder().encode('{"update_id":7,"x":"\u00f1"}');
-    for (const [maxBodyBytes, status] of [
-      [bytes.length, 200],
-      [bytes.length - 1, 400],
-      [Infinity, 200],
-    ] as const) {
-      const { bot, received } = fakeBot();
-      const handle = nodeFrameworkWebhook(bot, { allowUnauthenticated: true, maxBodyBytes });
-      const res = fakeRes();
-      await handle(fakeReq({ chunks: [bytes.slice(0, 5), bytes.slice(5)] }), res);
-      assert.strictEqual(res.statusCode, status);
-      assert.strictEqual(received.length, status === 200 ? 1 : 0);
+    const text = '{"update_id":7,"x":"\u00f1"}'; // one 2-byte character
+    const bytes = new TextEncoder().encode(text);
+    // The byte chunks cut that character in half; the string chunk counts as UTF-8.
+    for (const chunks of [[bytes.slice(0, -3), bytes.slice(-3)], [text]]) {
+      for (const [maxBodyBytes, status] of [
+        [bytes.length, 200],
+        [bytes.length - 1, 400],
+        [Infinity, 200],
+      ] as const) {
+        const { bot, received } = fakeBot();
+        const handle = nodeFrameworkWebhook(bot, { allowUnauthenticated: true, maxBodyBytes });
+        const res = fakeRes();
+        await handle(fakeReq({ chunks }), res);
+        assert.strictEqual(res.statusCode, status);
+        const want = status === 200 ? [JSON.parse(text)] : [];
+        assert.deepStrictEqual(received, want);
+      }
     }
   });
 
