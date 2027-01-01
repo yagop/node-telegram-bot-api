@@ -11,6 +11,18 @@ This project adheres to [Semantic Versioning](http://semver.org/).
   `startWebhook`, `nodeFrameworkWebhook`, `nextPagesWebhook`) failing with a
   `TypeError`, which the built-in server answered with a 500. They now get the
   same 405 as every other non-`POST` method.
+- **Security:** fixed a crash of the whole process when a client disconnects in
+  the middle of a request body. It affected `registerExpressWebhook` and
+  `nodeFrameworkWebhook` on Express 4 (or any server that ignores the handler's
+  promise) with no body parser before them, and did not need the secret token.
+  The `(req, res)` handler now never rejects on a failed request; it answers 400
+  or 500.
+- **Security:** the same handlers, `createWebhookServer` and `startWebhook` now
+  check the method and the secret token before they read the body, so a caller
+  without the token cannot fill the memory.
+- Added `maxBodyBytes` to the same handlers: a larger raw body gets a 400.
+  Default 256 MiB; `Infinity` removes the limit. Lower it if you use
+  `allowUnauthenticated`.
 
 ## [2.5.1][2.5.1] - 2026-12-26
 

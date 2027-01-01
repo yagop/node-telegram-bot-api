@@ -143,13 +143,13 @@ function rejectBadSecret(request: Request, secretToken: string | undefined): Res
 
 /**
  * Parse the request body as an `Update`. Returns `null` (and logs) on invalid
- * JSON so the caller can respond 400.
+ * JSON or an unreadable body so the caller can respond 400.
  */
 async function readUpdate(request: Request): Promise<Update | null> {
   try {
     return (await request.json()) as Update;
-  } catch {
-    log("rejected POST: invalid JSON body");
+  } catch (err) {
+    log("rejected POST: invalid body: %s", String(err));
     return null;
   }
 }
