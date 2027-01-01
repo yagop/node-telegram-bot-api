@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased][Unreleased]
 
+## [2.5.2][2.5.2] - 2027-01-01
+
 ### Webhooks
 
 - Fixed `GET` and `HEAD` requests to a Node webhook (`createWebhookServer`,
@@ -1543,4 +1545,5 @@ Fixed:
 [2.4.1]:https://github.com/yagop/node-telegram-bot-api/releases/tag/v2.4.1
 [2.5.0]:https://github.com/yagop/node-telegram-bot-api/releases/tag/v2.5.0
 [2.5.1]:https://github.com/yagop/node-telegram-bot-api/releases/tag/v2.5.1
-[Unreleased]:https://github.com/yagop/node-telegram-bot-api/compare/v2.5.1...master
+[2.5.2]:https://github.com/yagop/node-telegram-bot-api/releases/tag/v2.5.2
+[Unreleased]:https://github.com/yagop/node-telegram-bot-api/compare/v2.5.2...master
