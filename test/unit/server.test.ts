@@ -44,6 +44,8 @@ describe("webhook server rejections", () => {
   test("405, 401 and 400 leave the connection usable", async () => {
     const maxBodyBytes = 1024 * 1024;
     const server = createWebhookServer(fakeBot(), { path: "/", secretToken: "s", maxBodyBytes });
+    let connections = 0;
+    server.on("connection", () => connections++);
     const port = await listen(server);
     const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
     const send = (method: string, body = "", secret = "s"): Promise<number | undefined> =>
@@ -65,7 +67,6 @@ describe("webhook server rejections", () => {
 
     try {
       assert.strictEqual(await send("GET"), 405);
-      assert.strictEqual(await send("HEAD"), 405);
       // The body of a GET is left unread; it must not leak into the next request.
       assert.strictEqual(await send("GET", "ignored"), 405);
       // Nor may the unread body of a POST with a bad secret.
@@ -73,6 +74,10 @@ describe("webhook server rejections", () => {
       // Over `maxBodyBytes`: the response still arrives on the same socket.
       assert.strictEqual(await send("POST", " ".repeat(5 * 1024 * 1024)), 400);
       assert.strictEqual(await send("POST", '{"update_id":1}'), 200);
+      // The agent would silently reconnect, so the statuses alone do not prove reuse.
+      assert.strictEqual(connections, 1);
+      // Last: Node's http client does not reuse a socket after a HEAD, whatever the server.
+      assert.strictEqual(await send("HEAD"), 405);
     } finally {
       agent.destroy();
       await new Promise<void>((resolve) => server.close(() => resolve()));
